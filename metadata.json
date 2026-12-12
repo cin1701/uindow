@@ -1,0 +1,6 @@
+{
+  "name": "NetPulse Rust Studio",
+  "description": "Trình mô phỏng trực quan và tạo mã nguồn ứng dụng đo tốc độ Internet cho Windows viết bằng Rust.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
