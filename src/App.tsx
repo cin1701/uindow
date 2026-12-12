@@ -23,7 +23,9 @@ export default function App() {
   });
 
   const files = useMemo(() => generateRustProject(config), [config]);
-  const [activeFilePath, setActiveFilePath] = useState<string>('src/main.rs');
+  const [activeFilePath, setActiveFilePath] = useState<string>(
+    '.github/workflows/release.yml'
+  );
 
   useEffect(() => {
     try {
