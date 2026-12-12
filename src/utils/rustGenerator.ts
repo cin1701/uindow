@@ -39,7 +39,6 @@ function generateCargoToml(config: RustAppConfig): string {
   if (config.mode === 'tray_only') {
     deps.push(`winit = "0.30"`);
     deps.push(`tray-icon = "0.21"`);
-    deps.push(`muda = "0.17"`);
   } else {
     deps.push(
       `eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow"] }`
@@ -65,7 +64,6 @@ function generateCargoToml(config: RustAppConfig): string {
 
   if (config.mode === 'tray_hybrid') {
     deps.push(`tray-icon = "0.21"`);
-    deps.push(`muda = "0.17"`);
   }
 
   if (config.enableAutostart) {
@@ -92,6 +90,7 @@ strip = true
 function generateNetworkRs(config: RustAppConfig): string {
   if (config.backend === 'win32_api') {
     return `use std::ptr::null_mut;
+use windows::Win32::Foundation::NO_ERROR;
 use windows::Win32::NetworkManagement::IpHelper::{
     FreeMibTable, GetIfTable2, MIB_IF_ROW2, MIB_IF_TABLE2,
 };
@@ -111,7 +110,7 @@ impl NetworkSampler {
     pub fn total_bytes(&mut self) -> (u64, u64) {
         let mut table_ptr: *mut MIB_IF_TABLE2 = null_mut();
         let status = unsafe { GetIfTable2(&mut table_ptr) };
-        if status.is_err() || table_ptr.is_null() {
+        if status != NO_ERROR || table_ptr.is_null() {
             return (0, 0);
         }
 
@@ -244,7 +243,7 @@ pub fn set_enabled(enable: bool) -> io::Result<()> {
 function generateTrayRs(config: RustAppConfig): string {
   const isTrayOnly = config.mode === 'tray_only';
 
-  return `use muda::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+  return `use tray_icon::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 pub struct TrayController {
@@ -384,10 +383,10 @@ mod network;
 mod tray;
 ${config.enableAutostart ? 'mod autostart;' : ''}
 
-use muda::MenuEvent;
 use network::NetworkSampler;
 use std::time::{Duration, Instant};
 use tray::TrayController;
+use tray_icon::menu::MenuEvent;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
@@ -616,9 +615,9 @@ function generateMainRs(config: RustAppConfig): string {
     imports.push(`use sysinfo::System;`);
   }
   if (config.mode === 'tray_hybrid') {
-    imports.push(`use muda::MenuEvent;`);
     imports.push(`use tray::TrayController;`);
     imports.push(`use tray_icon::TrayIconEvent;`);
+    imports.push(`use tray_icon::menu::MenuEvent;`);
   }
 
   return `${imports.join('\n')}

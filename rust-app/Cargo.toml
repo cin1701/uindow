@@ -1,0 +1,17 @@
+[package]
+name = "net-speed-win"
+version = "0.1.0"
+edition = "2024"
+description = "Windows real-time internet speed monitor built with Rust (Win32 GetIfTable2 + System Tray)"
+
+[dependencies]
+winit = "0.30"
+tray-icon = "0.21"
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis"] }
+winreg = "0.55"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

@@ -26,6 +26,19 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+      - name: Locate Cargo.toml
+        id: locate
+        shell: pwsh
+        run: |
+          $manifest = Get-ChildItem -Path . -Filter "Cargo.toml" -Recurse -Depth 3 | Select-Object -First 1
+          if (-not $manifest) {
+            Write-Error "Khong tim thay Cargo.toml trong repository."
+            exit 1
+          }
+          $relDir = [System.IO.Path]::GetRelativePath($PWD.Path, $manifest.Directory.FullName).Replace("\", "/")
+          if ([string]::IsNullOrWhiteSpace($relDir)) { $relDir = "." }
+          "dir=$relDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
       - name: Setup Rust stable (MSVC)
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -33,17 +46,25 @@ jobs:
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ steps.locate.outputs.dir }}
 
       - name: Build release executable
+        working-directory: ${{ steps.locate.outputs.dir }}
         run: cargo build --release --target x86_64-pc-windows-msvc
 
       - name: Package portable ZIP & SHA-256
+        working-directory: ${{ steps.locate.outputs.dir }}
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist
-          Copy-Item "target\x86_64-pc-windows-msvc\release\net-speed-win.exe" "dist\net-speed-win.exe"
-          Compress-Archive -Path "dist\net-speed-win.exe", "README.md" -DestinationPath "dist\net-speed-win-windows-x64.zip" -Force
-          (Get-FileHash "dist\net-speed-win.exe" -Algorithm SHA256).Hash + "  net-speed-win.exe" | Out-File -FilePath "dist\net-speed-win.exe.sha256.txt" -Encoding utf8
+          $distDir = Join-Path "${{ github.workspace }}" "dist"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+          $builtExe = Get-ChildItem "target\x86_64-pc-windows-msvc\release\*.exe" | Select-Object -First 1
+          Copy-Item $builtExe.FullName "$distDir\net-speed-win.exe"
+          $zipFiles = @("$distDir\net-speed-win.exe")
+          if (Test-Path "README.md") { $zipFiles += "README.md" }
+          Compress-Archive -Path $zipFiles -DestinationPath "$distDir\net-speed-win-windows-x64.zip" -Force
+          (Get-FileHash "$distDir\net-speed-win.exe" -Algorithm SHA256).Hash + "  net-speed-win.exe" | Out-File -FilePath "$distDir\net-speed-win.exe.sha256.txt" -Encoding utf8
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
