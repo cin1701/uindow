@@ -42,7 +42,7 @@ export default function App() {
 
   const handleDownloadZip = () => {
     const entries = files.map((file) => ({
-      name: `${config.appName}/${file.path}`,
+      name: file.path,
       content: file.content,
     }));
     const blob = buildZipBlob(entries);

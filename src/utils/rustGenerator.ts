@@ -934,6 +934,19 @@ function generateGithubReleaseYml(config: RustAppConfig): string {
       ? `\${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event_name == 'workflow_dispatch' && inputs.tag || 'latest') }}`
       : `\${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}`;
 
+  const locateStep = `      - name: Locate Cargo.toml
+        id: locate
+        shell: pwsh
+        run: |
+          $manifest = Get-ChildItem -Path . -Filter "Cargo.toml" -Recurse -Depth 3 | Select-Object -First 1
+          if (-not $manifest) {
+            Write-Error "Khong tim thay Cargo.toml trong repository. Hay upload Cargo.toml va thu muc src/ len GitHub."
+            exit 1
+          }
+          $relDir = [System.IO.Path]::GetRelativePath($PWD.Path, $manifest.Directory.FullName).Replace("\\", "/")
+          if ([string]::IsNullOrWhiteSpace($relDir)) { $relDir = "." }
+          "dir=$relDir" | Out-File -FilePath $env:GITHUB_OUTPUT -Append`;
+
   if (config.githubMultiArch) {
     return `name: Build & Release Windows (.exe)
 
@@ -959,6 +972,8 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+${locateStep}
+
       - name: Setup Rust stable (\${{ matrix.target }})
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -968,19 +983,26 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           key: \${{ matrix.target }}
+          workspaces: \${{ steps.locate.outputs.dir }}
 
       - name: Build release executable
+        working-directory: \${{ steps.locate.outputs.dir }}
         run: cargo build --release --target \${{ matrix.target }}
 
       - name: Package executable, ZIP and SHA-256
+        working-directory: \${{ steps.locate.outputs.dir }}
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist
+          $distDir = Join-Path "\${{ github.workspace }}" "dist"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+          $builtExe = Get-ChildItem "target\\\${{ matrix.target }}\\release\\*.exe" | Select-Object -First 1
           $exeName = "${config.appName}-windows-\${{ matrix.arch }}.exe"
           $zipName = "${config.appName}-windows-\${{ matrix.arch }}.zip"
-          Copy-Item "target\\\${{ matrix.target }}\\release\\${config.appName}.exe" "dist\\$exeName"
-          Compress-Archive -Path "dist\\$exeName", "README.md" -DestinationPath "dist\\$zipName" -Force
-          (Get-FileHash "dist\\$exeName" -Algorithm SHA256).Hash + "  $exeName" | Out-File -FilePath "dist\\$exeName.sha256.txt" -Encoding utf8
+          Copy-Item $builtExe.FullName "$distDir\\$exeName"
+          $zipFiles = @("$distDir\\$exeName")
+          if (Test-Path "README.md") { $zipFiles += "README.md" }
+          Compress-Archive -Path $zipFiles -DestinationPath "$distDir\\$zipName" -Force
+          (Get-FileHash "$distDir\\$exeName" -Algorithm SHA256).Hash + "  $exeName" | Out-File -FilePath "$distDir\\$exeName.sha256.txt" -Encoding utf8
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -1024,6 +1046,8 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
+${locateStep}
+
       - name: Setup Rust stable (MSVC)
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -1031,17 +1055,25 @@ jobs:
 
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: \${{ steps.locate.outputs.dir }}
 
       - name: Build release executable
+        working-directory: \${{ steps.locate.outputs.dir }}
         run: cargo build --release --target x86_64-pc-windows-msvc
 
       - name: Package portable ZIP & SHA-256
+        working-directory: \${{ steps.locate.outputs.dir }}
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist
-          Copy-Item "target\\x86_64-pc-windows-msvc\\release\\${config.appName}.exe" "dist\\${config.appName}.exe"
-          Compress-Archive -Path "dist\\${config.appName}.exe", "README.md" -DestinationPath "dist\\${config.appName}-windows-x64.zip" -Force
-          (Get-FileHash "dist\\${config.appName}.exe" -Algorithm SHA256).Hash + "  ${config.appName}.exe" | Out-File -FilePath "dist\\${config.appName}.exe.sha256.txt" -Encoding utf8
+          $distDir = Join-Path "\${{ github.workspace }}" "dist"
+          New-Item -ItemType Directory -Force -Path $distDir | Out-Null
+          $builtExe = Get-ChildItem "target\\x86_64-pc-windows-msvc\\release\\*.exe" | Select-Object -First 1
+          Copy-Item $builtExe.FullName "$distDir\\${config.appName}.exe"
+          $zipFiles = @("$distDir\\${config.appName}.exe")
+          if (Test-Path "README.md") { $zipFiles += "README.md" }
+          Compress-Archive -Path $zipFiles -DestinationPath "$distDir\\${config.appName}-windows-x64.zip" -Force
+          (Get-FileHash "$distDir\\${config.appName}.exe" -Algorithm SHA256).Hash + "  ${config.appName}.exe" | Out-File -FilePath "$distDir\\${config.appName}.exe.sha256.txt" -Encoding utf8
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
