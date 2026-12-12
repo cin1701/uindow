@@ -903,9 +903,22 @@ fn format_total(bytes: u64) -> String {
 }
 
 function generateGithubReleaseYml(config: RustAppConfig): string {
-  return `name: Build & Release Windows (.exe)
-
-on:
+  const triggerBlock =
+    config.githubTrigger === 'push_main'
+      ? `on:
+  push:
+    branches:
+      - "main"
+      - "master"
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Phiên bản phát hành (ví dụ: v0.1.0)"
+        required: true
+        default: "v0.1.0"`
+      : `on:
   push:
     tags:
       - "v*"
@@ -914,7 +927,90 @@ on:
       tag:
         description: "Phiên bản phát hành (ví dụ: v0.1.0)"
         required: true
-        default: "v0.1.0"
+        default: "v0.1.0"`;
+
+  const tagExpr =
+    config.githubTrigger === 'push_main'
+      ? `\${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event_name == 'workflow_dispatch' && inputs.tag || 'latest') }}`
+      : `\${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}`;
+
+  if (config.githubMultiArch) {
+    return `name: Build & Release Windows (.exe)
+
+${triggerBlock}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build \${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable (\${{ matrix.target }})
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: \${{ matrix.target }}
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: \${{ matrix.target }}
+
+      - name: Build release executable
+        run: cargo build --release --target \${{ matrix.target }}
+
+      - name: Package executable, ZIP and SHA-256
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          $exeName = "${config.appName}-windows-\${{ matrix.arch }}.exe"
+          $zipName = "${config.appName}-windows-\${{ matrix.arch }}.zip"
+          Copy-Item "target\\\${{ matrix.target }}\\release\\${config.appName}.exe" "dist\\$exeName"
+          Compress-Archive -Path "dist\\$exeName", "README.md" -DestinationPath "dist\\$zipName" -Force
+          (Get-FileHash "dist\\$exeName" -Algorithm SHA256).Hash + "  $exeName" | Out-File -FilePath "dist\\$exeName.sha256.txt" -Encoding utf8
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-\${{ matrix.arch }}
+          path: dist/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${tagExpr}
+          generate_release_notes: true
+          make_latest: true
+          files: artifacts/*
+`;
+  }
+
+  return `name: Build & Release Windows (.exe)
+
+${triggerBlock}
 
 permissions:
   contents: write
@@ -939,21 +1035,24 @@ jobs:
       - name: Build release executable
         run: cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Package portable ZIP
+      - name: Package portable ZIP & SHA-256
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist
           Copy-Item "target\\x86_64-pc-windows-msvc\\release\\${config.appName}.exe" "dist\\${config.appName}.exe"
           Compress-Archive -Path "dist\\${config.appName}.exe", "README.md" -DestinationPath "dist\\${config.appName}-windows-x64.zip" -Force
+          (Get-FileHash "dist\\${config.appName}.exe" -Algorithm SHA256).Hash + "  ${config.appName}.exe" | Out-File -FilePath "dist\\${config.appName}.exe.sha256.txt" -Encoding utf8
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: \${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          tag_name: ${tagExpr}
           generate_release_notes: true
+          make_latest: true
           files: |
             dist/${config.appName}.exe
             dist/${config.appName}-windows-x64.zip
+            dist/${config.appName}.exe.sha256.txt
 `;
 }
 
@@ -986,18 +1085,28 @@ function generateReadme(config: RustAppConfig): string {
 ## Cách 1: Tự động build & phát hành .exe qua GitHub Releases
 ${
   config.includeGithubRelease
-    ? `Dự án đã tích hợp sẵn \`.github/workflows/release.yml\`. Bạn không cần cài Rust trên máy cá nhân:
+    ? `Dự án đã tích hợp sẵn \`.github/workflows/release.yml\` (${
+        config.githubTrigger === 'push_main'
+          ? 'tự phát hành bản latest mỗi khi đẩy code lên nhánh main/master hoặc push tag v*'
+          : 'phát hành khi push tag v* hoặc bấm Run workflow'
+      }). Bạn không cần cài Rust trên máy cá nhân:
+
 \`\`\`bash
 git init
 git add .
 git commit -m "Initial NetPulse release"
 git branch -M main
 git remote add origin https://github.com/<TEN_TAI_KHOAN>/${config.appName}.git
-git push -u origin main
+git push -u origin main${
+        config.githubTrigger === 'tag'
+          ? `
 git tag v0.1.0
-git push origin v0.1.0
+git push origin v0.1.0`
+          : ''
+      }
 \`\`\`
-Sau khoảng 2 phút, vào mục **Releases** trên GitHub để tải file \`${config.appName}.exe\` và bản nén \`.zip\`.`
+
+Sau khoảng 2 phút, vào mục **Releases** trên GitHub để tải file \`${config.appName}.exe\`, bản nén \`.zip\` và mã kiểm tra SHA-256.`
     : 'Bật tùy chọn GitHub Actions trong giao diện tạo mã nguồn để thêm workflow tự động.'
 }
 

@@ -245,37 +245,62 @@ export default function App() {
 
         {/* Build & Release Guide */}
         <section id="build" className="space-y-4 pb-8">
-          <div>
-            <h2 className="text-xl font-semibold text-slate-900">
-              Tự đóng gói Release trên GitHub hoặc Build trực tiếp
-            </h2>
-            <p className="text-sm text-slate-600 mt-0.5">
-              {config.includeGithubRelease
-                ? 'Gói tải về đã có sẵn .github/workflows/release.yml — chỉ cần đẩy tag lên GitHub để tự build file .exe.'
-                : 'Sau khi tải gói dự án về và giải nén, chạy lần lượt các lệnh sau trong PowerShell.'}
-            </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold text-slate-900">
+                Tự động phát hành file .exe trên GitHub Releases
+              </h2>
+              <p className="text-sm text-slate-600 mt-0.5">
+                {config.includeGithubRelease
+                  ? config.githubTrigger === 'push_main'
+                    ? 'Chỉ cần đẩy mã nguồn lên nhánh main trên GitHub, workflow sẽ tự build và phát hành file .exe vào mục Releases.'
+                    : 'Đẩy mã nguồn và gắn tag v* lên GitHub để tự động biên dịch file .exe và tạo bản Release.'
+                  : 'Bật tùy chọn GitHub Actions ở cột trái để tích hợp quy trình tự phát hành .exe trên GitHub.'}
+              </p>
+            </div>
+            {config.includeGithubRelease && (
+              <a
+                href="#source"
+                onClick={() => setActiveFilePath('.github/workflows/release.yml')}
+                className="px-3 py-1.5 text-xs font-mono font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-md transition-colors whitespace-nowrap shrink-0"
+              >
+                Xem .github/workflows/release.yml
+              </a>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
-              <div className="text-xs font-mono text-slate-500">01. Đẩy lên GitHub</div>
-              <h3 className="text-sm font-semibold text-slate-900">Khởi tạo repo & gắn tag</h3>
+              <div className="text-xs font-mono text-slate-500">01. Đẩy mã nguồn lên GitHub</div>
+              <h3 className="text-sm font-semibold text-slate-900">
+                {config.githubTrigger === 'push_main'
+                  ? 'Push lên nhánh main'
+                  : 'Push code và gắn tag v0.1.0'}
+              </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Không cần cài Rust trên máy. Khi push tag dạng v*, GitHub Runner Windows sẽ tự động biên dịch.
+                Không cần cài Rust trên máy Windows. Có thể tải file lên GitHub bằng Git hoặc kéo thả trực tiếp trên web.
               </p>
               <pre className="mt-2 p-2.5 rounded bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-                {`git tag v0.1.0\ngit push origin v0.1.0`}
+                {config.githubTrigger === 'push_main'
+                  ? `git init && git add .\ngit commit -m "init"\ngit branch -M main\ngit push -u origin main`
+                  : `git init && git add .\ngit commit -m "init"\ngit tag v0.1.0\ngit push origin main --tags`}
               </pre>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
               <div className="text-xs font-mono text-slate-500">02. Tải tại GitHub Releases</div>
-              <h3 className="text-sm font-semibold text-slate-900">Tự động đóng gói .exe & .zip</h3>
+              <h3 className="text-sm font-semibold text-slate-900">
+                {config.githubMultiArch
+                  ? 'Xuất bản x64 + ARM64 & SHA-256'
+                  : 'Xuất bản .exe, .zip & SHA-256'}
+              </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Workflow nén sẵn bản x64 kèm README và phát hành trực tiếp tại tab Releases của repository.
+                GitHub Actions chạy trên windows-latest, biên dịch bản release tối ưu và tự đăng vào mục Releases.
               </p>
               <pre className="mt-2 p-2.5 rounded bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-                {`${config.appName}-windows-x64.zip`}
+                {config.githubMultiArch
+                  ? `${config.appName}-windows-x64.exe\n${config.appName}-windows-arm64.exe`
+                  : `${config.appName}.exe\n${config.appName}-windows-x64.zip`}
               </pre>
             </div>
 

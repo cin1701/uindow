@@ -3,6 +3,7 @@ export type NetworkBackend = 'sysinfo' | 'win32_api';
 export type SpeedUnit = 'bytes' | 'bits';
 export type WidgetTheme = 'dark_acrylic' | 'light_mica' | 'high_contrast';
 export type TrafficProfileId = 'idle' | 'browsing' | 'streaming_4k' | 'gaming_download' | 'custom';
+export type GithubReleaseTrigger = 'tag' | 'push_main';
 
 export interface RustAppConfig {
   appName: string;
@@ -19,6 +20,8 @@ export interface RustAppConfig {
   showSystemMetrics: boolean;
   enableAutostart: boolean;
   includeGithubRelease: boolean;
+  githubTrigger: GithubReleaseTrigger;
+  githubMultiArch: boolean;
 }
 
 export interface GeneratedFile {
@@ -49,4 +52,6 @@ export const DEFAULT_CONFIG: RustAppConfig = {
   showSystemMetrics: false,
   enableAutostart: true,
   includeGithubRelease: true,
+  githubTrigger: 'push_main',
+  githubMultiArch: false,
 };

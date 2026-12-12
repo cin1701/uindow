@@ -318,6 +318,52 @@ export const ConfigSidebar: React.FC<ConfigSidebarProps> = ({
             className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
           />
         </label>
+
+        {config.includeGithubRelease && (
+          <div className="pt-2 space-y-3 border-t border-slate-100">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-medium text-slate-700">
+                Kích hoạt phát hành GitHub
+              </label>
+              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-md">
+                <button
+                  type="button"
+                  onClick={() => update('githubTrigger', 'push_main')}
+                  className={`px-2 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                    config.githubTrigger === 'push_main'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Mỗi lần push main
+                </button>
+                <button
+                  type="button"
+                  onClick={() => update('githubTrigger', 'tag')}
+                  className={`px-2 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                    config.githubTrigger === 'tag'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Chỉ khi tag v*
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-center justify-between gap-3 py-1 cursor-pointer select-none">
+              <span className="text-xs text-slate-700">
+                Build cả Windows x64 và ARM64
+              </span>
+              <input
+                type="checkbox"
+                checked={config.githubMultiArch}
+                onChange={(e) => update('githubMultiArch', e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              />
+            </label>
+          </div>
+        )}
       </div>
     </aside>
   );
