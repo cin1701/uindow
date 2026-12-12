@@ -1,4 +1,4 @@
-export type AppMode = 'floating' | 'tray_hybrid';
+export type AppMode = 'tray_only' | 'tray_hybrid' | 'floating';
 export type NetworkBackend = 'sysinfo' | 'win32_api';
 export type SpeedUnit = 'bytes' | 'bits';
 export type WidgetTheme = 'dark_acrylic' | 'light_mica' | 'high_contrast';
@@ -18,11 +18,12 @@ export interface RustAppConfig {
   showSessionTotal: boolean;
   showSystemMetrics: boolean;
   enableAutostart: boolean;
+  includeGithubRelease: boolean;
 }
 
 export interface GeneratedFile {
   path: string;
-  language: 'rust' | 'toml' | 'markdown' | 'powershell';
+  language: 'rust' | 'toml' | 'markdown' | 'yaml';
   description: string;
   content: string;
 }
@@ -35,7 +36,7 @@ export interface TrafficSample {
 
 export const DEFAULT_CONFIG: RustAppConfig = {
   appName: 'net-speed-win',
-  mode: 'tray_hybrid',
+  mode: 'tray_only',
   backend: 'win32_api',
   unit: 'bytes',
   refreshMs: 1000,
@@ -47,4 +48,5 @@ export const DEFAULT_CONFIG: RustAppConfig = {
   showSessionTotal: true,
   showSystemMetrics: false,
   enableAutostart: true,
+  includeGithubRelease: true,
 };

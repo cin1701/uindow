@@ -49,7 +49,7 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
   const desktopRef = useRef<HTMLDivElement>(null);
   const [widgetPos, setWidgetPos] = useState({ x: 36, y: 36 });
   const [widgetVisible, setWidgetVisible] = useState(true);
-  const [trayMenuOpen, setTrayMenuOpen] = useState(false);
+  const [trayMenuOpen, setTrayMenuOpen] = useState(config.mode === 'tray_only');
   const [autostartChecked, setAutostartChecked] = useState(config.enableAutostart);
   const [probeStatus, setProbeStatus] = useState<string | null>(null);
   const dragOffset = useRef<{ dx: number; dy: number } | null>(null);
@@ -57,6 +57,14 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
   useEffect(() => {
     setAutostartChecked(config.enableAutostart);
   }, [config.enableAutostart]);
+
+  useEffect(() => {
+    if (config.mode === 'tray_only') {
+      setTrayMenuOpen(true);
+    } else if (config.mode === 'floating') {
+      setTrayMenuOpen(false);
+    }
+  }, [config.mode]);
 
   // Real-time traffic ticker synchronized with config.refreshMs
   useEffect(() => {
@@ -212,8 +220,6 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
     return { downPts, upPts, downArea, maxVal };
   }, [history]);
 
-  const activeTraffic = downBps > 10_240 || upBps > 10_240;
-
   return (
     <div className="space-y-4">
       {/* Toolbar: Traffic Scenarios */}
@@ -326,7 +332,9 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
         {/* Desktop Hint */}
         <div className="absolute top-3.5 right-4 text-right pointer-events-none">
           <p className="text-[11px] font-medium text-slate-300/80">
-            Mô phỏng màn hình Windows 11 · Kéo thả widget bằng chuột
+            {config.mode === 'tray_only'
+              ? 'Mô phỏng Windows 11 · Chế độ chạy ẩn dưới khay hệ thống (System Tray)'
+              : 'Mô phỏng màn hình Windows 11 · Kéo thả widget bằng chuột'}
           </p>
         </div>
 
@@ -337,7 +345,11 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
               Cửa sổ làm việc (ví dụ: Trình duyệt / Game)
             </span>
             <span className="text-[11px] text-slate-400">
-              {config.alwaysOnTop ? 'Widget luôn nổi ở lớp trên cùng' : 'Widget ở lớp thường'}
+              {config.mode === 'tray_only'
+                ? 'Không che màn hình · Bấm biểu tượng góc phải dưới để xem'
+                : config.alwaysOnTop
+                  ? 'Widget luôn nổi ở lớp trên cùng'
+                  : 'Widget ở lớp thường'}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-3 opacity-60">
@@ -348,7 +360,7 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
         </div>
 
         {/* Draggable Rust egui Floating Widget */}
-        {widgetVisible ? (
+        {config.mode !== 'tray_only' && (widgetVisible ? (
           <div
             onPointerDown={handleWidgetPointerDown}
             onPointerMove={handleWidgetPointerMove}
@@ -446,27 +458,34 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
               </button>
             </div>
           </div>
-        )}
+        ))}
 
         {/* Windows 11 System Tray Context Menu */}
-        {trayMenuOpen && config.mode === 'tray_hybrid' && (
+        {trayMenuOpen && config.mode !== 'floating' && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute right-3 bottom-12 z-30 w-56 bg-slate-900/95 backdrop-blur-md border border-white/15 rounded-lg shadow-2xl py-1.5 text-xs text-slate-100"
+            className="absolute right-3 bottom-12 z-30 w-60 bg-slate-900/95 backdrop-blur-md border border-white/15 rounded-lg shadow-2xl py-1.5 text-xs text-slate-100"
           >
-            <div className="px-3 py-1.5 border-b border-white/10 font-mono tabular-nums text-[11px] text-slate-300">
+            <div className="px-3 py-1.5 border-b border-white/10 font-mono tabular-nums text-[11px] text-slate-200">
               ↓ {formatSpeed(downBps, useBits)} | ↑ {formatSpeed(upBps, useBits)}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setWidgetVisible((v) => !v);
-                setTrayMenuOpen(false);
-              }}
-              className="w-full text-left px-3 py-2 hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              {widgetVisible ? 'Ẩn cửa sổ nổi' : 'Hiện cửa sổ nổi'}
-            </button>
+            {config.mode === 'tray_only' && config.showSessionTotal && (
+              <div className="px-3 py-1 border-b border-white/10 font-mono tabular-nums text-[10.5px] text-slate-400">
+                Phiên: ↓ {formatBytesTotal(sessionRx)} · ↑ {formatBytesTotal(sessionTx)}
+              </div>
+            )}
+            {config.mode === 'tray_hybrid' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWidgetVisible((v) => !v);
+                  setTrayMenuOpen(false);
+                }}
+                className="w-full text-left px-3 py-2 hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                {widgetVisible ? 'Ẩn cửa sổ nổi' : 'Hiện cửa sổ nổi'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -474,12 +493,24 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
                   ...config,
                   unit: config.unit === 'bytes' ? 'bits' : 'bytes',
                 });
-                setTrayMenuOpen(false);
+                if (config.mode === 'tray_hybrid') setTrayMenuOpen(false);
               }}
               className="w-full text-left px-3 py-2 hover:bg-white/10 transition-colors cursor-pointer"
             >
               Đổi đơn vị ({useBits ? 'Mbps → MB/s' : 'MB/s → Mbps'})
             </button>
+            {config.mode === 'tray_only' && config.showSessionTotal && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSessionRx(0);
+                  setSessionTx(0);
+                }}
+                className="w-full text-left px-3 py-2 hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                Đặt lại bộ đếm phiên
+              </button>
+            )}
             {config.enableAutostart && (
               <button
                 type="button"
@@ -532,7 +563,7 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
 
           {/* Right System Tray */}
           <div className="flex items-center gap-2.5 text-[11px]">
-            {config.mode === 'tray_hybrid' && (
+            {config.mode !== 'floating' && (
               <button
                 type="button"
                 onClick={() => setTrayMenuOpen((v) => !v)}
@@ -544,12 +575,12 @@ export const WindowsSimulator: React.FC<WindowsSimulatorProps> = ({
                 <span className="inline-flex items-center gap-0.5 font-mono text-[10px]">
                   <ArrowDown
                     className={`w-3 h-3 ${
-                      activeTraffic ? 'text-emerald-400' : 'text-slate-400'
+                      downBps > 10_240 ? 'text-emerald-400' : 'text-slate-400'
                     }`}
                   />
                   <ArrowUp
                     className={`w-3 h-3 ${
-                      activeTraffic ? 'text-sky-400' : 'text-slate-400'
+                      upBps > 10_240 ? 'text-sky-400' : 'text-slate-400'
                     }`}
                   />
                 </span>

@@ -156,6 +156,26 @@ function renderTomlLine(line: string): React.ReactNode {
   return line || ' ';
 }
 
+function renderYamlLine(line: string): React.ReactNode {
+  const trimmed = line.trim();
+  if (trimmed.startsWith('#')) {
+    return <span className="text-slate-500 italic">{line}</span>;
+  }
+  const colonIdx = line.indexOf(':');
+  if (colonIdx > 0) {
+    const keyPart = line.slice(0, colonIdx);
+    const valPart = line.slice(colonIdx + 1);
+    return (
+      <>
+        <span className="text-sky-300">{keyPart}</span>
+        <span className="text-slate-400">:</span>
+        <span className="text-emerald-300">{valPart}</span>
+      </>
+    );
+  }
+  return line || ' ';
+}
+
 export const SyntaxCode: React.FC<SyntaxCodeProps> = ({ file }) => {
   const [copied, setCopied] = useState(false);
 
@@ -214,7 +234,9 @@ export const SyntaxCode: React.FC<SyntaxCodeProps> = ({ file }) => {
                     ? renderRustLine(line)
                     : file.language === 'toml'
                       ? renderTomlLine(line)
-                      : line || ' '}
+                      : file.language === 'yaml'
+                        ? renderYamlLine(line)
+                        : line || ' '}
                 </td>
               </tr>
             ))}

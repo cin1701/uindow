@@ -115,12 +115,24 @@ export default function App() {
             <span>Windows 10 / 11</span>
             <span aria-hidden="true">·</span>
             <span>
-              {config.backend === 'win32_api' ? 'Win32 GetIfTable2' : 'sysinfo 0.40'}
+              {config.backend === 'win32_api'
+                ? 'Win32 GetIfTable2 (không dùng sysinfo)'
+                : 'sysinfo 0.40'}
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              {config.mode === 'tray_hybrid' ? 'eframe + tray-icon' : 'eframe 0.38'}
+              {config.mode === 'tray_only'
+                ? 'winit + tray-icon (Chạy ẩn)'
+                : config.mode === 'tray_hybrid'
+                  ? 'eframe + tray-icon'
+                  : 'eframe 0.38'}
             </span>
+            {config.includeGithubRelease && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>GitHub Actions Auto-Release</span>
+              </>
+            )}
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 text-balance max-w-3xl">
             App đo tốc độ sử dụng Internet cho Windows viết bằng Rust
@@ -235,44 +247,46 @@ export default function App() {
         <section id="build" className="space-y-4 pb-8">
           <div>
             <h2 className="text-xl font-semibold text-slate-900">
-              Hướng dẫn biên dịch ra file .exe trên Windows
+              Tự đóng gói Release trên GitHub hoặc Build trực tiếp
             </h2>
             <p className="text-sm text-slate-600 mt-0.5">
-              Sau khi tải gói dự án về và giải nén, chạy lần lượt các lệnh sau trong PowerShell.
+              {config.includeGithubRelease
+                ? 'Gói tải về đã có sẵn .github/workflows/release.yml — chỉ cần đẩy tag lên GitHub để tự build file .exe.'
+                : 'Sau khi tải gói dự án về và giải nén, chạy lần lượt các lệnh sau trong PowerShell.'}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
-              <div className="text-xs font-mono text-slate-500">01. Chuẩn bị toolchain</div>
-              <h3 className="text-sm font-semibold text-slate-900">Cập nhật Rust mới nhất</h3>
+              <div className="text-xs font-mono text-slate-500">01. Đẩy lên GitHub</div>
+              <h3 className="text-sm font-semibold text-slate-900">Khởi tạo repo & gắn tag</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Crate eframe 0.38 yêu cầu trình biên dịch Rust mới (MSVC target trên Windows 10/11).
+                Không cần cài Rust trên máy. Khi push tag dạng v*, GitHub Runner Windows sẽ tự động biên dịch.
               </p>
               <pre className="mt-2 p-2.5 rounded bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-                rustup update
+                {`git tag v0.1.0\ngit push origin v0.1.0`}
               </pre>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
-              <div className="text-xs font-mono text-slate-500">02. Biên dịch bản tối ưu</div>
-              <h3 className="text-sm font-semibold text-slate-900">Build Release với LTO</h3>
+              <div className="text-xs font-mono text-slate-500">02. Tải tại GitHub Releases</div>
+              <h3 className="text-sm font-semibold text-slate-900">Tự động đóng gói .exe & .zip</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Cấu hình profile.release trong Cargo.toml tự động nén nhỏ kích thước file thực thi.
+                Workflow nén sẵn bản x64 kèm README và phát hành trực tiếp tại tab Releases của repository.
               </p>
               <pre className="mt-2 p-2.5 rounded bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-                cargo build --release
+                {`${config.appName}-windows-x64.zip`}
               </pre>
             </div>
 
             <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-2">
-              <div className="text-xs font-mono text-slate-500">03. Chạy không hiện Console</div>
-              <h3 className="text-sm font-semibold text-slate-900">File chạy độc lập</h3>
+              <div className="text-xs font-mono text-slate-500">03. Build thủ công (tùy chọn)</div>
+              <h3 className="text-sm font-semibold text-slate-900">Chạy trực tiếp bằng Cargo</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Thuộc tính windows_subsystem ẩn hoàn toàn cửa sổ dòng lệnh màu đen khi mở app.
+                Nếu đã cài Rust MSVC trên Windows, chạy lệnh dưới để xuất file ẩn hoàn toàn cửa sổ terminal.
               </p>
               <pre className="mt-2 p-2.5 rounded bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto">
-                target\release\{config.appName}.exe
+                {`rustup update\ncargo build --release`}
               </pre>
             </div>
           </div>
